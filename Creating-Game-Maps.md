@@ -1,68 +1,4 @@
-<html>
-<body>
-<!--StartFragment--><html><head></head><body><p>This page explains how to make a new game map for Land of Mana. You draw the map in <a href="https://www.mapeditor.org/">Tiled</a>, run the map converter, register the map, and connect it to the rest of the world with doors.</p>
-<h2>How maps fit together</h2>
-<p>Each map lives in three places. You only ever edit the first one by hand:</p>
-
-Where | What it is
--- | --
-tools/maps/data/ | The Tiled source maps (map0.json, map3.json, …). Edit these.
-shared/maps/ and gameserver/maps/ | The client and server versions of each map. The converter (tools/maps/converter/run.js) writes them, and also copies the client maps to godot-client/assets/maps/. Don't edit these by hand. Run the converter again instead.
-gameserver/data/maps/<map>/ | Spawn data for each map. entity.json holds single NPCs and entities. entityarea.json holds mob areas and entity areas. The converter writes the areas, and admin commands such as /spawn and /addarea change both files in game.
-
-
-<h2>5. Connect it to the world</h2>
-<p>Your map can only be reached by doors, or by an admin warp. To link it in:</p>
-<ol>
-<li>Open an existing source map (say <code>tools/maps/data/map3.json</code>) and add a door on its <code>doors</code> layer with <code>tmap</code> = <code>"map4"</code>.</li>
-<li>Add a door back on <code>map4.json</code> with <code>tmap</code> = <code>"map3"</code>, and <code>tx</code>/<code>ty</code> next to the first door.</li>
-<li>Convert <strong>both</strong> maps again.</li>
-</ol>
-<p>To make new players start on your map, set <code>"start_map": "map4"</code> in <code>gameserver/config.json</code>.</p>
-<h2>6. Test it</h2>
-<ol>
-<li>Restart the gameserver. On start it rebuilds <code>shared/shared.zip</code> and <code>shared/manifest.json</code>, so the clients get the new map. To rebuild them without starting the server, run <code>node tools/sharedzip/make.mjs</code>.</li>
-<li>Check that both sides agree:</li>
-</ol>
-<pre><code>cd gameserver
-node check-maps.mjs
-</code></pre>
-<p>It checks that both map lists are the same, that every listed map exists on both sides, and that doors lead to listed maps. It exits with code 1 if anything is wrong.</p>
-<ol start="3">
-<li>Log in with an admin account and go there with <code>/warp map4</code>. <code>/warp map4 20 15</code> lands on tile (20, 15). <code>/pos</code> shows your map and position.</li>
-<li>Walk through each door both ways, and look for mobs and nodes in the right places.</li>
-</ol>
-<p>If the server log shows <code>findPath - Error while finding the path to …</code>, a mob or node is on ground it can't path out of. Give that ground a way in, or move the area.</p>
-<h2>Large maps: splitting and generators</h2>
-<p>Big maps are split into <strong>parts</strong> that the server loads separately. For example, map1 is four overworld sections plus one map for all the house and cave interiors. <code>tools/maps/generator/split.py</code> does the split:</p>
-<pre><code>cd tools/maps/generator
-python split.py map4 --convert                 # 256 × 256 tile sections by default
-python split.py map4 --section 128 --convert   # any section size
-</code></pre>
-<p>It writes the parts to <code>tools/maps/data/map4/</code> (<code>map4_0_0.json</code>, <code>map4_1_0.json</code>, …, <code>map4_int.json</code>). It connects neighbouring parts with edge doors, points house and cave doors at the interiors map, updates both <code>maplist.json</code> files, and with <code>--convert</code> runs the converter on every part. See the comment at the top of <code>split.py</code> for all options.</p>
-<p>For a split map:</p>
-<ul>
-<li>The parts share <strong>one</strong> <code>entity.json</code> and <strong>one</strong> <code>entityarea.json</code> in <code>gameserver/data/maps/map4/</code>, in whole-map coordinates. Each part takes what lies inside it.</li>
-<li>Converting a part does <strong>not</strong> write the areas. Write them from the whole map with <code>node run.js ../data/map4.json areas</code>.</li>
-<li>Doors into the map should name it (<code>"map4"</code>, or <code>"map4"</code> with <code>wx</code>/<code>wy</code>) rather than a part's index.</li>
-</ul>
-<p><code>tools/maps/generator/</code> also has the Python generators that built map1 and map2 procedurally (<code>map1gen</code>, <code>map2gen</code>, with shared code in <code>common</code>). Each folder has its own README.</p>
-<h2>Checklist</h2>
-<ol>
-<li>Copy a source map in <code>tools/maps/data/</code>, or make a new one: orthogonal, 16 px tiles, CSV layers, <code>tilesheet.tsx</code>, saved as JSON.</li>
-<li>Keep the empty bottom layer.</li>
-<li>Paint the tile layers, plus <code>blocking</code> for invisible walls.</li>
-<li>Add at least one <code>checkpoints</code> rectangle with <code>s</code> = 1.</li>
-<li>Add <code>doors</code>, <code>camera</code>, <code>mobareas</code> and <code>entityareas</code> as needed.</li>
-<li>Add the map to <code>gameserver/maps/maplist.json</code> and <code>shared/maps/maplist.json</code>.</li>
-<li>Run <code>node run.js ../data/&lt;map&gt;.json</code> in <code>tools/maps/converter</code>, and fix any errors it reports.</li>
-<li>Add doors to and from an existing map, and convert that map again.</li>
-<li>Add NPCs with <code>/spawn</code> or in <code>gameserver/data/maps/&lt;map&gt;/entity.json</code>.</li>
-<li>Restart the gameserver, run <code>node check-maps.mjs</code>, and test with <code>/warp</code>.</li>
-<li>Commit the source map, the converted maps (<code>shared/maps/</code>, <code>gameserver/maps/</code>, <code>godot-client/assets/maps/</code>), both <code>maplist.json</code> files, <code>gameserver/data/maps/&lt;map&gt;/</code>, <code>shared/shared.zip</code> and <code>shared/manifest.json</code>.</li>
-</ol></body></html><!--EndFragment-->
-</body>
-</html>This page explains how to make a new game map for Land of Mana. You draw the map in [[Tiled](https://www.mapeditor.org/)](https://www.mapeditor.org/), run the map converter, register the map, and connect it to the rest of the world with doors.
+This page explains how to make a new game map for Land of Mana. You draw the map in [Tiled](https://www.mapeditor.org/), run the map converter, register the map, and connect it to the rest of the world with doors.
 
 ## How maps fit together
 
@@ -74,7 +10,7 @@ Each map lives in three places. You only ever edit the first one by hand:
 | `shared/maps/` and `gameserver/maps/` | The **client** and **server** versions of each map. The converter (`tools/maps/converter/run.js`) writes them, and also copies the client maps to `godot-client/assets/maps/`. Don't edit these by hand. Run the converter again instead. |
 | `gameserver/data/maps/<map>/` | Spawn data for each map. `entity.json` holds single NPCs and entities. `entityarea.json` holds mob areas and entity areas. The converter writes the areas, and admin commands such as `/spawn` and `/addarea` change both files in game. |
 
-Every map file has a **map index**: the map's number × 100, plus its position in the map's list (see [[Register the map](https://claude.ai/chat/c6ca181f-d512-470d-b8d1-c039cc16c531#3-register-the-map)](#3-register-the-map)). `map0` is 0 and `map3` is 300. The parts of a split map get consecutive numbers: map1's files are 100, 101, 102 and so on. Doors use this index to say where they lead.
+Every map file has a **map index**: the map's number × 100, plus its position in the map's list (see [Register the map](#3-register-the-map)). `map0` is 0 and `map3` is 300. The parts of a split map get consecutive numbers: map1's files are 100, 101, 102 and so on. Doors use this index to say where they lead.
 
 ## What you need
 
